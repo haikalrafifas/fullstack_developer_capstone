@@ -29,7 +29,15 @@ jobs:
       - name: Run unit tests
         run: python manage.py test djangoapp -v 2
       - name: Sentiment microservice check
-        run: python -c "import sys; sys.path.insert(0, 'djangoapp/microservices'); import app; assert app.analyze_sentiment('Fantastic services').get_data(as_text=True) == '{\"sentiment\": \"positive\"}'"
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, "djangoapp/microservices")
+          import app
+          result = app.analyze_sentiment("Fantastic services").get_json()
+          assert result == {"sentiment": "positive"}, result
+          print("Sentiment check passed:", result)
+          PY
 
   node-api:
     name: Node dealership API check
