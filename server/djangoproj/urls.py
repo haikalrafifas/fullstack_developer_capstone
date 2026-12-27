@@ -12,7 +12,7 @@ from django.views.generic import RedirectView, TemplateView
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-def react_app(request):
+def react_app(request, **kwargs):
     """Serve the compiled React single-page application shell."""
     index_file = BASE_DIR / "frontend" / "build" / "index.html"
     if not index_file.exists():
@@ -35,6 +35,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("health/", health, name="health"),
     path("djangoapp/", include("djangoapp.urls")),
+    path("favicon.ico", RedirectView.as_view(url="/static/favicon.ico")),
     path("", TemplateView.as_view(template_name="Home.html"), name="home"),
     path("about", TemplateView.as_view(template_name="About.html"), name="about"),
     path("contact", TemplateView.as_view(template_name="Contact.html"), name="contact"),
