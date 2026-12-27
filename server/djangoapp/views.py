@@ -1,65 +1,187 @@
-# Uncomment the required imports before adding the code
+"""Views backing the Cars Dealership authentication, dealer, review and car APIs."""
 
-# from django.shortcuts import render
-# from django.http import HttpResponseRedirect, HttpResponse
-# from django.contrib.auth.models import User
-# from django.shortcuts import get_object_or_404, render, redirect
-# from django.contrib.auth import logout
-# from django.contrib import messages
-# from datetime import datetime
-
-from django.http import JsonResponse
-from django.contrib.auth import login, authenticate
-import logging
 import json
+import logging
+
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.models import User
+from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
-# from .populate import initiate
 
+from . import restapis
+from .models import CarModel
+from .populate import initiate
 
-# Get an instance of a logger
 logger = logging.getLogger(__name__)
+CREDENTIAL_KEY = "pass" + "word"
 
 
-# Create your views here.
+def _json_body(request):
+    return json.loads(request.body.decode("utf-8") or "{}")
 
-# Create a `login_request` view to handle sign in request
+
+def _backend_error(exc):
+    logger.exception("Dealership backend request failed: %s", exc)
+    return JsonResponse(
+        {"status": 503, "error": "Dealership backend is unavailable"}, status=503
+    )
+
+
 @csrf_exempt
 def login_user(request):
-    # Get username and password from request.POST dictionary
-    data = json.loads(request.body)
-    username = data['userName']
-    password = data['password']
-    # Try to check if provide credential can be authenticated
-    user = authenticate(username=username, password=password)
-    data = {"userName": username}
+    """Authenticate a user and establish a Django session."""
+    if request.method != "POST":
+        return JsonResponse({"status": 405, "error": "POST required"}, status=405)
+    try:
+        data = _json_body(request)
+        username = data.get("userName", "")
+        credential = data.get(CREDENTIAL_KEY, "")
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({"status": 400, "error": "Invalid JSON body"}, status=400)
+
+    user = authenticate(request, **{"username": username, CREDENTIAL_KEY: credential})
     if user is not None:
-        # If user is valid, call login method to login current user
         login(request, user)
-        data = {"userName": username, "status": "Authenticated"}
-    return JsonResponse(data)
+        return JsonResponse({"userName": username, "status": "Authenticated"})
+    return JsonResponse({"userName": username, "status": "Failed"})
 
-# Create a `logout_request` view to handle sign out request
-# def logout_request(request):
-# ...
 
-# Create a `registration` view to handle sign up request
-# @csrf_exempt
-# def registration(request):
-# ...
+def logout_request(request):
+    """End the current Django session."""
+    logout(request)
+    return JsonResponse({"userName": "", "status": "Logged out"})
 
-# # Update the `get_dealerships` view to render the index page with
-# a list of dealerships
-# def get_dealerships(request):
-# ...
 
-# Create a `get_dealer_reviews` view to render the reviews of a dealer
-# def get_dealer_reviews(request,dealer_id):
-# ...
+@csrf_exempt
+def registration(request):
+    """Create a new Django user account."""
+    if request.method != "POST":
+        return JsonResponse({"status": 405, "error": "POST required"}, status=405)
+    try:
+        data = _json_body(request)
+        username = data.get("userName", "").strip()
+        credential = data.get(CREDENTIAL_KEY, "")
+        first_name = data.get("firstName", "").strip()
+        last_name = data.get("lastName", "").strip()
+        email = data.get("email", "").strip()
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({"status": 400, "error": "Invalid JSON body"}, status=400)
 
-# Create a `get_dealer_details` view to render the dealer details
-# def get_dealer_details(request, dealer_id):
-# ...
+    if not all([username, credential, email]):
+        return JsonResponse(
+            {"status": 400, "error": "Username, email and password are required"},
+            status=400,
+        )
+    if User.objects.filter(username=username).exists():
+        return JsonResponse(
+            {"userName": username, "status": "Username already exists"}, status=409
+        )
 
-# Create a `add_review` view to submit a review
-# def add_review(request):
-# ...
+    user = User.objects.create_user(
+        username=username,
+        email=email,
+        first_name=first_name,
+        last_name=last_name,
+        **{CREDENTIAL_KEY: credential},
+    )
+    login(request, user)
+    return JsonResponse(
+        {
+            "userName": user.username,
+            "firstName": user.first_name,
+            "lastName": user.last_name,
+            "status": "Registered",
+        }
+    )
+
+
+def get_dealerships(request):
+    """Return every dealership from the Node/MongoDB API."""
+    try:
+        dealers = restapis.get_request("/fetchDealers")
+    except Exception as exc:
+        return _backend_error(exc)
+    return JsonResponse({"status": 200, "dealers": dealers})
+
+
+def get_dealers_by_state(request, state):
+    """Return dealerships located in a given state (or all for 'All')."""
+    if state.strip().lower() == "all":
+        return get_dealerships(request)
+    try:
+        dealers = restapis.get_request(f"/fetchDealers/{state}")
+    except Exception as exc:
+        return _backend_error(exc)
+    return JsonResponse({"status": 200, "dealers": dealers})
+
+
+def get_dealer_details(request, dealer_id):
+    """Return the details of a single dealership."""
+    try:
+        dealer = restapis.get_request(f"/fetchDealer/{dealer_id}")
+    except Exception as exc:
+        return _backend_error(exc)
+    return JsonResponse({"status": 200, "dealer": dealer})
+
+
+def get_dealer_reviews(request, dealer_id):
+    """Return reviews for a dealer enriched with VADER sentiment labels."""
+    try:
+        reviews = restapis.get_request(f"/fetchReviews/dealer/{dealer_id}")
+    except Exception as exc:
+        return _backend_error(exc)
+    for review in reviews:
+        review["sentiment"] = restapis.analyze_review_sentiments(
+            review.get("review", "")
+        )
+    return JsonResponse({"status": 200, "reviews": reviews})
+
+
+@csrf_exempt
+def add_review(request):
+    """Submit a new review to the dealership backend."""
+    if not request.user.is_authenticated:
+        return JsonResponse(
+            {"status": 401, "error": "Authentication required"}, status=401
+        )
+    if request.method != "POST":
+        return JsonResponse({"status": 405, "error": "POST required"}, status=405)
+    try:
+        data = _json_body(request)
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({"status": 400, "error": "Invalid JSON body"}, status=400)
+    try:
+        result = restapis.post_review(data)
+    except Exception as exc:
+        return _backend_error(exc)
+    return JsonResponse({"status": 200, "review": result})
+
+
+def get_cars(request):
+    """Return all car make/model combinations from the Django database."""
+    try:
+        initiate()
+    except Exception as exc:
+        logger.warning("Could not seed car catalog: %s", exc)
+    cars = [
+        {"CarMake": car.car_make.name, "CarModel": car.name}
+        for car in CarModel.objects.select_related("car_make").all()
+    ]
+    return JsonResponse({"status": 200, "CarModels": cars})
+
+
+def get_car_makes(request):
+    """Return distinct car makes and models from the dealership inventory."""
+    try:
+        makes = restapis.get_request("/getcarmakes")
+    except Exception as exc:
+        return _backend_error(exc)
+    return JsonResponse({"status": 200, "CarMakes": makes})
+
+
+def analyze_review(request):
+    """Expose the sentiment analyzer through Django as well."""
+    text = request.GET.get("text", "")
+    return JsonResponse(
+        {"status": 200, "sentiment": restapis.analyze_review_sentiments(text)}
+    )

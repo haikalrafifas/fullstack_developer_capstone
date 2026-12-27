@@ -63,3 +63,22 @@
   text-align:center;
   box-shadow: 2px 2px 3px #999;  
 }
+
+.register_error {
+  color: #fff;
+  background-color: #b3261e;
+  padding: 0.4rem 0.8rem;
+  border-radius: 6px;
+  margin: 0.5rem;
+}
+
+.register_login_link {
+  text-align: center;
+  color: #fff;
+  padding-bottom: 1rem;
+}
+
+.register_login_link a {
+  color: #fff;
+  font-weight: 600;
+}

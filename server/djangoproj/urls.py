@@ -1,26 +1,47 @@
-"""djangoproj URL Configuration
+"""URL configuration for the Cars Dealership Django project."""
 
-The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/3.2/topics/http/urls/
-Examples:
-Function views
-    1. Add an import:  from my_app import views
-    2. Add a URL to urlpatterns:  path('', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
-Including another URLconf
-    1. Import the include() function: from django.urls import include, path
-    2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
-"""
-from django.contrib import admin
-from django.urls import path, include
-from django.views.generic import TemplateView
-from django.conf.urls.static import static
+from pathlib import Path
+
 from django.conf import settings
+from django.conf.urls.static import static
+from django.contrib import admin
+from django.http import HttpResponse
+from django.urls import include, path
+from django.views.generic import RedirectView, TemplateView
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def react_app(request):
+    """Serve the compiled React single-page application shell."""
+    index_file = BASE_DIR / "frontend" / "build" / "index.html"
+    if not index_file.exists():
+        return HttpResponse(
+            "React frontend is not built yet. Run 'npm install && npm run build' "
+            "in server/frontend.",
+            status=503,
+            content_type="text/plain",
+        )
+    return HttpResponse(
+        index_file.read_text(encoding="utf-8"), content_type="text/html"
+    )
+
+
+def health(request):
+    return HttpResponse("ok", content_type="text/plain")
+
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
-    path('djangoapp/', include('djangoapp.urls')),
-    path('', TemplateView.as_view(template_name="Home.html")),
+    path("admin/", admin.site.urls),
+    path("health/", health, name="health"),
+    path("djangoapp/", include("djangoapp.urls")),
+    path("", TemplateView.as_view(template_name="Home.html"), name="home"),
+    path("about", TemplateView.as_view(template_name="About.html"), name="about"),
+    path("contact", TemplateView.as_view(template_name="Contact.html"), name="contact"),
+    path("dealers/<str:state>", react_app, name="dealers_by_state_page"),
+    path("dealers", react_app, name="dealers_page"),
+    path("dealer/<int:dealer_id>", react_app, name="dealer_page"),
+    path("postreview/<int:dealer_id>", react_app, name="post_review_page"),
+    path("login", react_app, name="login_page"),
+    path("register", react_app, name="register_page"),
 ] + static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)

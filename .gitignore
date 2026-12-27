@@ -127,3 +127,7 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
+
+# Node dependencies and collected static files
+node_modules/
+staticfiles/

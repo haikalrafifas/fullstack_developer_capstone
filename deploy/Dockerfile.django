@@ -1,0 +1,17 @@
+FROM node:18-bullseye-slim AS frontend
+WORKDIR /app
+COPY server/frontend/package.json server/frontend/package-lock.json ./
+RUN npm ci --legacy-peer-deps --no-audit --no-fund
+COPY server/frontend ./
+RUN npm run build
+
+FROM python:3.11-slim-bookworm AS web
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DJANGO_DEBUG=False DJANGO_ALLOWED_HOSTS=*
+WORKDIR /app
+COPY server/requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+COPY server/ ./
+COPY --from=frontend /app/build ./frontend/build
+RUN python manage.py collectstatic --noinput
+EXPOSE 8000
+CMD ["sh", "-c", "python manage.py migrate --noinput && gunicorn djangoproj.wsgi:application --bind 0.0.0.0:8000"]

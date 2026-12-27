@@ -32,19 +32,19 @@ const PostReview = () => {
       return;
     }
 
-    let model_split = model.split(" ");
-    let make_chosen = model_split[0];
-    let model_chosen = model_split[1];
+    const model_split = model.split(" ");
+    const make_chosen = model_split[0];
+    const model_chosen = model_split.slice(1).join(" ");
 
     let jsoninput = JSON.stringify({
       "name": name,
-      "dealership": id,
+      "dealership": Number(id),
       "review": review,
       "purchase": true,
       "purchase_date": date,
       "car_make": make_chosen,
       "car_model": model_chosen,
-      "car_year": year,
+      "car_year": Number(year),
     });
 
     console.log(jsoninput);
