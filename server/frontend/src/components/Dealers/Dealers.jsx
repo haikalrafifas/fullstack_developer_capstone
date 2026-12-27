@@ -50,6 +50,7 @@ const Dealers = () => {
         }
       })
       .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeState]);
 
   const filterDealers = (state) => {
