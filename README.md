@@ -1,7 +1,8 @@
-# Cars Dealership — IBM Full-Stack Developer Capstone
+# fullstack_developer_capstone — Cars Dealership
 
-**Project name:** Cars Dealership
-**Repository name:** coursera-ibm-fullstack-capstone
+**Project name:** fullstack_developer_capstone
+**Repository name:** fullstack_developer_capstone
+**Application:** Cars Dealership (IBM Full-Stack Developer Capstone)
 
 A responsive full-stack web application for a national U.S. car retailer. Visitors can browse 50 dealership
 branches, filter them by state, view dealer details and sentiment-scored customer reviews, register, log in,

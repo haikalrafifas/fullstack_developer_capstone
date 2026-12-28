@@ -1,0 +1,46 @@
+name: Lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python-lint:
+    name: Python Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install ruff
+        run: python -m pip install ruff
+      - name: Lint Python sources
+        run: python -m ruff check server --output-format concise
+
+  javascript-lint:
+    name: JavaScript Lint (ESLint)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+      - name: Install frontend dependencies
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+        working-directory: server/frontend
+      - name: Lint React frontend
+        run: npx eslint src --ext .js,.jsx --max-warnings=0
+        working-directory: server/frontend
+      - name: Install ESLint for Node API
+        run: npm install --no-save eslint@8.57.1
+        working-directory: server/database
+      - name: Lint Node API
+        run: npx eslint app.js dealership.js inventory.js review.js
+        working-directory: server/database

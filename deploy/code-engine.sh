@@ -17,7 +17,7 @@ ibmcloud ce application create --name dealership-api \
   --image "${REGISTRY}/dealership-api:latest" \
   --registry-secret icr-secret --port 3030 \
   --build-context-dir server/database \
-  --build-source https://github.com/haikalrafifas/coursera-ibm-fullstack-capstone.git \
+  --build-source https://github.com/haikalrafifas/fullstack_developer_capstone.git \
   --env MONGODB_URI="mongodb://mongo_db:27017/" || \
 ibmcloud ce application update --name dealership-api --image "${REGISTRY}/dealership-api:latest"
 
@@ -25,7 +25,7 @@ ibmcloud ce application create --name sentiment-analyzer \
   --image "${REGISTRY}/sentiment-analyzer:latest" \
   --registry-secret icr-secret --port 5050 \
   --build-context-dir deploy \
-  --build-source https://github.com/haikalrafifas/coursera-ibm-fullstack-capstone.git || \
+  --build-source https://github.com/haikalrafifas/fullstack_developer_capstone.git || \
 ibmcloud ce application update --name sentiment-analyzer --image "${REGISTRY}/sentiment-analyzer:latest"
 
 API_URL="$(ibmcloud ce application get --name dealership-api --output json | python -c 'import json,sys; print(json.load(sys.stdin)["status"]["url"])')"
@@ -35,7 +35,7 @@ ibmcloud ce application create --name cars-dealership \
   --image "${REGISTRY}/cars-dealership:latest" \
   --registry-secret icr-secret --port 8000 \
   --build-context-dir . \
-  --build-source https://github.com/haikalrafifas/coursera-ibm-fullstack-capstone.git \
+  --build-source https://github.com/haikalrafifas/fullstack_developer_capstone.git \
   --env "backend_url=${API_URL}" \
   --env "sentiment_analyzer_url=${SENTIMENT_URL}/" \
   --env "DJANGO_DEBUG=False" \
